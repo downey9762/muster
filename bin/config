@@ -1,0 +1,8 @@
+#!/bin/sh
+# muster's settings (muster.toml). See README: Configuration.
+#   bin/config path      where the file is (or would be)
+#   bin/config check     warnings about the file, one a line; exit 1 if there are any
+#   bin/config show      every setting as muster reads it now
+#   bin/config get <table.key>   one setting's value
+#   bin/config example   muster.example.toml, generated from the schema
+exec "$(dirname "$0")/run" config "$@"

@@ -1,0 +1,19 @@
+#!/bin/sh
+# Add the Fleet pane to the Rex session named by layout.fleet_session in muster.toml
+# (chief-of-staff by default): a new block, labelled muster-fleet, split to the right
+# of the first mate (layout.fleet_share of the width, 28% by default), through the
+# muster_fleet_up action in rex/muster.lua. Rerunning it changes nothing when the
+# pane is there. It touches no other block and never creates a session.
+set -eu
+REX=rex
+if [ -n "${REX_BIN_DIR:-}" ] && [ -x "$REX_BIN_DIR/rex" ]; then REX="$REX_BIN_DIR/rex"
+elif ! command -v rex >/dev/null 2>&1; then
+  REX="$HOME/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex"
+fi
+dir="$(cd "$(dirname "$0")/.." && pwd)"
+# Refresh a stale binary first, so the pane runs the current source.
+"$dir/bin/build" --if-stale || {
+  echo "$(basename "$0"): the build failed, so the pane was not added" >&2
+  exit 1
+}
+exec "$REX" do muster_fleet_up

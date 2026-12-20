@@ -1,0 +1,5 @@
+#!/bin/sh
+# The Fleet pane: Rex's sessions, tabs and panes as the owners (first mate, second
+# mates) and their workers, with a state each. Quit with q.
+# `bin/muster --once` prints one frame. bin/muster-up adds the pane to a Rex session.
+exec "$(dirname "$0")/run" muster "$@"

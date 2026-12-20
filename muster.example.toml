@@ -1,0 +1,164 @@
+# muster.toml: muster's settings. Copy this file to <firstmate home>/config/muster.toml
+# (or point MUSTER_CONFIG at it) and change what you like. Every line below is the default,
+# so a file with nothing in it, or no file, behaves the same. Panes pick a change up when the
+# file is saved (a path, or the layout read by muster-up, needs a restart or a rerun). A line the
+# cockpit does not understand is ignored with a one-line warning in the affected pane.
+#
+# This file is generated from src/lib/configspec.ts: `bin/config example > muster.example.toml`.
+# A new setting is added there, never here (see the README).
+
+[cockpit]
+# How often Stats, Second mates and Agents look again at Firstmate, Rex and the usage logs (ms). (env COCKPIT_REFRESH_MS; at least 500)
+refresh_ms = 5000
+# How often the Claude usage logs are re-read for the token figures (ms). (env COCKPIT_TOKENS_REFRESH_MS; at least 1000)
+tokens_refresh_ms = 30000
+# How soon a pane follows a project picked in another pane (ms). (at least 100)
+selection_poll_ms = 500
+# Clicks closer together than this count as one (ms). (at least 0)
+click_gap_ms = 400
+# How often a running pane checks whether muster.toml changed (ms); 0 checks on every draw. (at least 0)
+reload_check_ms = 1000
+
+[keys]
+# Quit a pane (ctrl+c always quits as well).
+quit = ["q"]
+# Refresh a pane now.
+refresh = ["r"]
+# Move the selection down.
+move_down = ["j", "down"]
+# Move the selection up.
+move_up = ["k", "up"]
+# Fleet pane: go to the selected agent's tab in Rex (a click on its row does too).
+fleet_focus = ["enter"]
+# Fleet pane: give the selected agent a name of your own (enter saves, esc cancels; a blank name puts the original back).
+fleet_rename = ["n"]
+
+[theme]
+# Panel titles and the selected row (Aura purple).
+accent = "#a277ff"
+# Ordinary text.
+text = "#edecee"
+# Quiet text.
+muted = "#6d6d6d"
+# Panel borders and the selected row's background.
+border = "#616161"
+# Chart grid lines.
+grid = "#2d2d2d"
+# Working sessions (green).
+active = "#9dff65"
+# Good news (cyan).
+success = "#61ffca"
+# Warnings (orange).
+warning = "#ffca85"
+# Errors (red).
+error = "#ff6767"
+# Counts, model names and links (blue).
+info = "#82e2ff"
+# Chart and project colours, in order. (at least 2)
+series = ["#a277ff", "#f694ff", "#61ffca", "#ffca85", "#9dff65", "#82e2ff", "#ff6767", "#edecee"]
+# The strips above and below the panels. (at least 2)
+gradient = ["#a277ff", "#82e2ff", "#f694ff", "#61ffca"]
+
+[paths]
+# The project map. (env COS_PROJECT_MAP)
+project_map = "{home}/config/project-map"
+# Where the selected project is kept. (env COS_PROJECT_SELECTION)
+project_selection = "{home}/data/cockpit/project"
+# The order the Fleet pane's owners and workers were dragged into, and the names given them. (env COS_FLEET_ORDER)
+fleet_order = "{home}/data/cockpit/fleet-order.json"
+# The agent the captain last went to from any Fleet pane, so every Fleet pane highlights it. (env COS_FLEET_FOCUS)
+fleet_focus = "{home}/data/cockpit/fleet-focus"
+# Where task worktrees live: sessions there are workers.
+treehouse = "~/.treehouse"
+
+[stats]
+# First day of the chart, YYYY-MM-DD; empty is the last 30 days. (env COS_STATS_SINCE)
+since = ""
+# Days the chart covers when `since` is empty. (2 to 366)
+default_days = 30
+
+[fleet]
+# How often the pane looks again at Rex (ms). (env COCKPIT_FLEET_REFRESH_MS; at least 500)
+refresh_ms = 3000
+# The Rex session the first mate runs in; every other session with an agent in it is a second mate's.
+first_session = "chief-of-staff"
+# Block labels starting with this are Firstmate's workers (its Rex backend labels each worker's tab fm-<home>-<hash>-<task>).
+worker_prefix = "fm-"
+# Show a worker as done when Firstmate's latest status for its task is done and the agent is not busy (Rex alone cannot tell idle from done).
+done_from_ledger = true
+# Show the keys in the pane's bottom border.
+show_hints = true
+# Longest one Rex call may take (ms). (at least 500)
+timeout_ms = 4000
+# Rex calls made at once. (1 to 32)
+parallel = 8
+# What the first mate's row shows, left to right, from: state_icon, branch (its star), agent_icon, name, model (with the effort), state_word. A part can be listed twice (the state icon on both sides). The name takes the spare width, a model right after it is dropped first when the pane is narrow; what comes after them sits at the right edge, dropped from the end when it does not fit.
+first_mate_row = ["state_icon", "branch", "agent_icon", "name", "model", "state_word", "state_icon"]
+# What a second mate's row shows (same parts as first_mate_row; branch is its diamond).
+mate_row = ["state_icon", "branch", "agent_icon", "name", "model", "state_word", "state_icon"]
+# What a worker's row shows, left to right (same parts; branch is its tree branch). Add state_word to write the state out.
+worker_row = ["branch", "agent_icon", "name", "model", "state_icon"]
+# The state icons, in the order: working, idle, waiting, done, error, exited, unknown.
+state_icons = ["⠿", "◌", "▲", "✓", "✗", "■", "?"]
+# The state words, in the same order as state_icons.
+state_words = ["working", "idle", "waiting", "done", "error", "exited", "unknown"]
+# The theme colour of each state, in the same order as state_icons.
+state_colors = ["active", "muted", "warning", "success", "error", "muted", "muted"]
+# The icon of each agent program, as program=icon; a program not listed has none.
+tool_icons = ["claude=✻", "codex=◈"]
+# The colour of each agent program's icon, as program=colour: a theme colour name or a #rrggbb value.
+tool_colors = ["claude=warning", "codex=#ffffff"]
+# How an agent icon is drawn: text is the character from tool_icons; kitty draws the picture from tool_images in the terminal (Kitty graphics, Unicode placeholders); auto draws pictures where the terminal says it can. A program with no picture keeps its character. (one of text, kitty, auto)
+icon_mode = "text"
+# The picture of each agent program, as program=PNG file (a relative path is from the muster folder); used when icon_mode draws pictures.
+tool_images = ["claude=assets/icons/claude.png", "codex=assets/icons/codex.png"]
+# How many cells wide an agent picture is, and so its size: 1 is the size of a character, 2 twice that (a cell is about twice as tall as wide, so the picture is fitted into the width and keeps its shape). (1 to 8)
+icon_cells = 1
+# The first mate's marker.
+first_mate_mark = "★"
+# A second mate's marker.
+mate_mark = "◆"
+# The first mate's marker and name (Aura purple).
+first_mate_color = "#a277ff"
+# A second mate's marker and name (blue).
+mate_color = "#82e2ff"
+# The tree branch of a worker that has another below it.
+branch_mid = "├"
+# The tree branch of an owner's last worker.
+branch_last = "└"
+# What goes before a worker's tree branch (its nesting).
+worker_indent = " "
+# The tree branches.
+branch_color = "#6d6d6d"
+# A worker's name (pure white, bold).
+name_color = "#ffffff"
+# An agent's model and effort text: dark, so the name stands out against it.
+model_color = "#484848"
+# Grey the workers (name and state icon, except when they need the captain) so the mates stand out more.
+dim_workers = false
+# How a model is written: short is sonnet-5.5, pretty Sonnet 5.5, raw claude-sonnet-5-5. (one of short, pretty, raw)
+model_style = "short"
+# Write the effort after the model, where Firstmate recorded one.
+show_effort = true
+# Widest mate name before it is cut with an ellipsis (cells). (at least 6)
+mate_label_width = 24
+# Widest worker name before it is cut with an ellipsis (cells). (at least 6)
+worker_label_width = 40
+# The selected row's background.
+selection_color = "#616161"
+# The line that shows where a dragged row will land.
+drop_color = "#a277ff"
+# The pane's box title.
+title = "◈ Fleet"
+# The count line above the tree.
+show_summary = true
+# The line under the tree: what the selected agent last said it was doing, and what a click did.
+show_detail = true
+# Log every mouse report the Fleet pane gets to fleet-mouse.log beside paths.fleet_order, to find out what the app sends.
+debug_mouse = false
+
+[layout]
+# muster-up: the Rex session the Fleet pane is added to.
+fleet_session = "chief-of-staff"
+# muster-up: the new Fleet pane's share of the width of the pane it is split from. (0.05 to 0.95)
+fleet_share = 0.28

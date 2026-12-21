@@ -140,6 +140,15 @@ export const SPEC = {
     debug_mouse: bool(false, "Log every mouse report the Fleet pane gets to fleet-mouse.log beside paths.fleet_order, to find out what the app sends."),
   },
 
+  // ---- reacting to events instead of waiting for a timer ----
+  live: {
+    rex_events: bool(true, "Follow Rex's live event stream (tabs and panes opened and closed, labels, the tab in front) and look at Rex again the moment one arrives. The timers (fleet.refresh_ms) stay as the fallback while the stream is down, and still carry what the stream does not: what an agent is doing (working, idle) is not an event."),
+    watch_files: bool(true, "Watch the shared selection file (paths.fleet_focus) and Firstmate's task records (state/*.status, *.meta, the fleet ledger) and react when one changes. cockpit.selection_poll_ms stays as the fallback, slowed to live.safety_poll_ms while the watch works."),
+    debounce_ms: int(150, "After an event, how long to wait for more before looking again, so a burst of them is one look (ms).", { min: 0 }),
+    reconnect_ms: int(2000, "How soon to try the event stream again after it drops or cannot start (ms).", { min: 500 }),
+    safety_poll_ms: int(15000, "How often the selection file is still checked on a timer while its watch works, in case the watch missed a change (ms).", { min: 1000 }),
+  },
+
   // ---- where `cos-up` and `status-up` put panes (read by rex/cos.lua when an action runs; a live layout is never resized by this) ----
   layout: {
     fleet_session: str("chief-of-staff", "muster-up: the Rex session the Fleet pane is added to."),

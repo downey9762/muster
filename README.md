@@ -93,6 +93,30 @@ session. `fleet.icon_mode = "kitty"` (or `auto`) draws the pictures in
 set it back to `"text"`. The two icons are from the LobeHub icon set (MIT); the
 Claude and Codex marks belong to Anthropic and OpenAI.
 
+### Reacting to events
+
+The pane does not wait for its timers where something can say "now" (`[live]` in
+the settings):
+
+- **Rex's event stream** (`rex events`): a tab or pane opened or closed, a label
+  changed, the tab in front changed, a session created or destroyed, or any other
+  layout change (it reports those as a bare revision bump) makes the pane read Rex
+  again after `live.debounce_ms` (150 ms). Joins and leaves of Rex clients, which
+  the pane's own calls cause, are ignored. **What the stream does not carry** is
+  what an agent is doing: `working`, `idle` and `blocked` come from each pane's
+  program status, which is not an event, so they still change on
+  `fleet.refresh_ms`. If the stream drops it is started again after
+  `live.reconnect_ms`, and the timer carries on in the meantime.
+- **Files**: the shared selection file (`paths.fleet_focus`) is watched, so a pane
+  follows a pick made in another pane at once; `cockpit.selection_poll_ms` is then
+  only a safety net, slowed to `live.safety_poll_ms`, and is back to its own value if the
+  watch cannot be set up. Firstmate's `state/*.status`, `*.meta` and
+  `fleet-ledger.jsonl` in each home are watched too, so a worker going to `waiting`
+  or `done` shows without waiting for the timer.
+
+`live.rex_events = false` and `live.watch_files = false` turn each off, leaving the
+timers as they were.
+
 ## Keys and mouse
 
 `j`/`k` select, and so does a press or a drag; hovering selects only with `fleet.hover_select = true` (off by default); `enter` (or a click) goes to the selected agent's tab in

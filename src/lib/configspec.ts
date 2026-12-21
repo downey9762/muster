@@ -134,6 +134,9 @@ export const SPEC = {
     title: str("◈ Fleet", "The pane's box title."),
     show_summary: bool(true, "The count line above the tree."),
     show_detail: bool(true, "The line under the tree: what the selected agent last said it was doing, and what a click did."),
+    hover_select: bool(false, "Moving the pointer over a row selects it (j/k and a click select either way). Off, the pointer only selects what it presses or drags."),
+    align_agent_icons: bool(true, "Line the agent icons up in one column down the pane, across mates and workers: the parts before the icon are padded to the widest."),
+    align_models: bool(true, "Line the model text up in one column down the pane (a model that would not fit there follows its name instead)."),
     debug_mouse: bool(false, "Log every mouse report the Fleet pane gets to fleet-mouse.log beside paths.fleet_order, to find out what the app sends."),
   },
 

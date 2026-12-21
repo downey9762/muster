@@ -454,7 +454,8 @@ async function main() {
     if (m.kind === "move" && m.button === 3 && drag) return drop(m.y - 2 - HEAD < 0 ? -1 : inside ? idx : members().length); // the release never came
     if (m.kind === "press" && inside && clicks(m.kind, m.button, Date.now())) drag = key(members()[idx]);
     if (drag) hover = m.y - 2 - HEAD < 0 ? -1 : inside ? idx : members().length;
-    if (inside) selected = key(members()[idx]); // hovering selects; while dragging, it is where the row would land
+    // fleet.hover_select: a pointer that only moves selects too; else only a press or a drag does. While dragging, it is where the row would land.
+    if (inside && (F().hover_select || m.kind !== "move" || drag)) selected = key(members()[idx]);
     render();
   };
   // Agent pictures: on where icon_mode says so (auto asks the terminal), stored

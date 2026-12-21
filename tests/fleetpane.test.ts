@@ -272,7 +272,7 @@ test("the tree: icon beside the agent, model and effort in darker text where the
   const plain = lines.map((l) => stripAnsi(l));
   expect(plain[0]).toMatch(/^◌ ★ ✻ first mate\s+idle ◌$/);
   const d1 = plain.findIndex((l) => l.includes("rigging-d1-draft"));
-  expect(plain[d1]).toMatch(/^ ├ ◈ rigging-d1-draft  sonnet-5\.5 · medium\s+⠿$/);
+  expect(plain[d1]).toMatch(/^ ├  ◈ rigging-d1-draft\s+sonnet-5\.5 · medium\s+⠿$/);
   for (const l of lines) expect(width(l)).toBe(60);
   // narrow: the model goes, the name and state stay
   expect(stripAnsi(treeLines(owners, 34)[d1])).not.toContain("sonnet");
@@ -378,8 +378,8 @@ test("everything a row shows is a setting: which parts, in what order, the icons
   // icons, words, glyphs, marks, the nesting, model style and effort
   useConfigText('[fleet]\nstate_icons = ["W", "I", "?", "D"]\nstate_words = ["busy", "free"]\nfirst_mate_mark = "#"\nmate_mark = "@"\nbranch_mid = "+"\nbranch_last = "`"\nworker_indent = "--"\ntool_icons = ["codex=X", "claude=C"]\nmodel_style = "raw"\nshow_effort = false\nworker_row = ["state_icon", "branch", "agent_icon", "name", "model", "state_word"]\n');
   const r = rows();
-  expect(r[0]).toMatch(/^I # C first mate\s+free I$/);
-  expect(r.find((l) => l.includes("rigging-d1-draft"))).toMatch(/^W --\+ X rigging-d1-draft  claude-sonnet-5-5\s+busy$/);
+  expect(r[0]).toMatch(/^I #\s+C first mate\s+free I$/);
+  expect(r.find((l) => l.includes("rigging-d1-draft"))).toMatch(/^W --\+ X rigging-d1-draft\s+claude-sonnet-5-5\s+busy$/);
   expect(r.find((l) => l.includes("fix-login-redirect"))).toContain("--`"); // an owner's last worker
   // colours: a state's colour is a theme role; names, marks, branches, models are colours
   useConfigText('[fleet]\nstate_colors = ["error", "info"]\nfirst_mate_color = "#010203"\nbranch_color = "#040506"\nname_color = "#070809"\nmodel_color = "#0a0b0c"\ntool_colors = ["codex=error"]\n');
@@ -525,4 +525,43 @@ test("the model shown is a session someone is in, not a print-mode one in the sa
   assistant("engine", "claude-haiku-5-5", "2026-12-19T19:05:00Z", "sdk-cli");
   expect(t.latestIn("/home/first", true).model).toBe("claude-haiku-5-5"); // newest, whoever it is
   expect(t.latestIn("/home/first", true, true).model).toBe("claude-opus-5-5");
+});
+
+// ---- alignment and hover ----
+// Mates and workers carrying agents of different programs and models, so the columns have something to line up.
+const aligned = () =>
+  applyMeta(
+    buildFleet(REX.map((b) => ({ ...b, app: "claude-code" }))),
+    new Map([
+      ["rigging-mate/rigging-d1-draft", { harness: "codex", model: "gpt-5", effort: "high" }],
+      ["rigging-mate/rigging-d3-draft", { harness: "claude", model: "claude-sonnet-5-5", effort: "medium" }],
+      ["rigging-mate", { harness: "claude", model: "claude-opus-5-5", effort: "max" }],
+    ]),
+  );
+const col = (lines: string[], needle: string, from = 0) => lines.map((l) => stripAnsi(l)).filter((l) => l.includes(needle)).map((l) => l.indexOf(needle, from));
+
+test("the agent icons line up in one column down the pane, across mates and workers", () => {
+  const lines = treeLines(aligned(), 70).map((l) => stripAnsi(l));
+  const icons = lines.map((l) => [...l].findIndex((ch) => ch === "✻" || ch === "◈")).filter((i) => i >= 0);
+  expect(icons.length).toBeGreaterThan(2);
+  expect(new Set(icons).size).toBe(1);
+  useConfigText("[fleet]\nalign_agent_icons = false\n");
+  const loose = treeLines(aligned(), 70).map((l) => stripAnsi(l));
+  const at = loose.map((l) => [...l].findIndex((ch) => ch === "✻" || ch === "◈")).filter((i) => i >= 0);
+  expect(new Set(at).size).toBeGreaterThan(1); // off puts them back where each row's own parts leave them
+});
+
+test("the model text lines up in one column down the pane, and a row that cannot fit it there still shows it", () => {
+  const lines = treeLines(aligned(), 70).map((l) => stripAnsi(l));
+  const starts = lines.map((l) => l.search(/(sonnet|opus|gpt)-5/)).filter((i) => i >= 0);
+  expect(starts.length).toBeGreaterThan(2);
+  expect(new Set(starts).size).toBe(1);
+  for (const l of lines) expect(width(l)).toBe(70);
+  useConfigText("[fleet]\nalign_models = false\n");
+  const loose = treeLines(aligned(), 70).map((l) => stripAnsi(l)).map((l) => l.search(/(sonnet|opus|gpt)-5/)).filter((i) => i >= 0);
+  expect(new Set(loose).size).toBeGreaterThan(1);
+  // narrow: the column is wider than the pane, so each row falls back to its model right after its name
+  const narrow = treeLines(aligned(), 44).map((l) => stripAnsi(l));
+  for (const l of narrow) expect(width(l)).toBe(44);
+  expect(col(narrow, "sonnet").length + col(narrow, "opus").length).toBeGreaterThan(0);
 });

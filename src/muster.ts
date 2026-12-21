@@ -20,6 +20,7 @@ import { COS_HOME, FLEET_FOCUS, FLEET_ORDER } from "./lib/paths";
 import { secondMates } from "./lib/projects";
 import { Tokens } from "./lib/tokens";
 import { holdsIn } from "./lib/waiting";
+import { RexEvents, Watches, debounced, isFile, isRecord } from "./lib/live";
 import { focusBlock, pool, probeBlock, rexTree } from "./lib/rex";
 import { reveal } from "./lib/sections";
 import { typeKey } from "./lib/waitview";
@@ -304,7 +305,10 @@ async function main() {
     } finally {
       busy = false;
     }
+    // A pick made while the list was still loading is followed now, not at the next poll.
+    readFocus();
     render();
+    watchAll();
     if (again) {
       again = false;
       void refresh();
@@ -476,9 +480,27 @@ async function main() {
   if (wantImages() === "auto") canDraw = await screen.probeImages();
   pictures(true);
   render();
+  // React instead of waiting for a timer (settings: [live]): the shared selection
+  // file and Firstmate's records are watched, and Rex's event stream says when its
+  // tabs, panes or labels change. The timers below stay as the fallback: the
+  // selection poll slows down only while its watch works, and the Rex timer stays
+  // as it is because what an agent is doing is not an event.
+  const selection = new Watches(() => {
+    if (readFocus()) render();
+  }, isFile(FLEET_FOCUS));
+  const records = new Watches(debounced(() => void refresh(), () => cfg().live.debounce_ms), isRecord);
+  let watching = false;
+  const watchAll = () => {
+    watching = selection.sync([dirname(FLEET_FOCUS)]);
+    records.sync(homes().map((h) => join(h.home, "state")));
+  };
+  new RexEvents(() => void refresh()).start();
+
+  watchAll();
   void refresh();
   every(() => cfg().fleet.refresh_ms, () => void refresh());
-  every(() => cfg().cockpit.selection_poll_ms, () => {
+  every(() => (watching ? Math.max(cfg().cockpit.selection_poll_ms, cfg().live.safety_poll_ms) : cfg().cockpit.selection_poll_ms), () => {
+    watchAll();
     if (readFocus()) render();
   });
 }

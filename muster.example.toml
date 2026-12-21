@@ -163,6 +163,18 @@ align_models = true
 # Log every mouse report the Fleet pane gets to fleet-mouse.log beside paths.fleet_order, to find out what the app sends.
 debug_mouse = false
 
+[live]
+# Follow Rex's live event stream (tabs and panes opened and closed, labels, the tab in front) and look at Rex again the moment one arrives. The timers (fleet.refresh_ms) stay as the fallback while the stream is down, and still carry what the stream does not: what an agent is doing (working, idle) is not an event.
+rex_events = true
+# Watch the shared selection file (paths.fleet_focus) and Firstmate's task records (state/*.status, *.meta, the fleet ledger) and react when one changes. cockpit.selection_poll_ms stays as the fallback, slowed to live.safety_poll_ms while the watch works.
+watch_files = true
+# After an event, how long to wait for more before looking again, so a burst of them is one look (ms). (at least 0)
+debounce_ms = 150
+# How soon to try the event stream again after it drops or cannot start (ms). (at least 500)
+reconnect_ms = 2000
+# How often the selection file is still checked on a timer while its watch works, in case the watch missed a change (ms). (at least 1000)
+safety_poll_ms = 15000
+
 [layout]
 # muster-up: the Rex session the Fleet pane is added to.
 fleet_session = "chief-of-staff"

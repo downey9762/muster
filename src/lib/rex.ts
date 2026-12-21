@@ -169,3 +169,10 @@ export async function focusBlock(b: { sessionId: string; windowId: string; block
     ? "tab focused, but the app won't switch session: turn on Remote Control (Rex Settings, General)"
     : `went to its tab, but could not switch sessions: ${sel}`;
 }
+
+// Rex's live event stream, one JSON object a line (`rex events --json`). Not
+// --all: that adds every client joining and leaving, which this program's own
+// Rex calls cause. The caller reads stdout and owns the process.
+export function spawnEvents() {
+  return Bun.spawn([REX, "events", "--json", "--autostart=false"], { stdout: "pipe", stderr: "ignore", stdin: "ignore" });
+}

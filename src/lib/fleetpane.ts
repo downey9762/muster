@@ -456,10 +456,17 @@ function part(t: Token, m: Member, look: Look, selected: boolean): string {
   }
 }
 
-// One row (`w` cells): the tokens before the name on the left, the name and, right after it, the
-// model (dropped when there is no room), then the rest at the right edge (dropped from the end
-// when they do not fit). A name too long is cut with an ellipsis.
-export function renderRow(m: Member, look: Look, w: number, selected: boolean): string {
+// A row split at the places that can line up: what comes before the agent icon, the rest of
+// the left side (the icon, the name), the model that may follow the name, and the right edge.
+interface Cut {
+  pre: string;
+  icon: boolean; // the row shows an agent icon before its name, so pre can be padded (a row with none, an agent of no known program, is left as it is)
+  post: string;
+  inline: boolean;
+  right: string[];
+}
+
+function cut(m: Member, look: Look, selected: boolean): Cut {
   const F = cfg().fleet;
   const tokens = (look.owner ? ((m as Owner).kind === "firstmate" ? F.first_mate_row : F.mate_row) : F.worker_row) as Token[];
   const at = tokens.indexOf("name");
@@ -468,14 +475,70 @@ export function renderRow(m: Member, look: Look, w: number, selected: boolean): 
   const inline = rest[0] === "model";
   if (inline) rest = rest.slice(1);
   const make = (ts: Token[]) => ts.map((t) => part(t, m, look, selected)).filter(Boolean);
-  let left = [...make(before), ...(at >= 0 ? make(["name"]) : [])].join(" ");
-  let right = make(rest);
+  const icon = before.indexOf("agent_icon");
+  const pre = icon < 0 ? "" : make(before.slice(0, icon)).join(" ");
+  const post = [...make(icon < 0 ? before : before.slice(icon)), ...(at >= 0 ? make(["name"]) : [])].join(" ");
+  return { pre, icon: icon >= 0 && part("agent_icon", m, look, selected) !== "", post, inline, right: make(rest) };
+}
+
+// The column the agent icons start in, and the one the models start in (cells from the row's
+// left edge), taken over every row so each can be padded to it. 0 is no alignment.
+export interface Columns {
+  icon: number;
+  model: number;
+}
+
+const leftOf = (c: Cut, cols?: Columns): string => {
+  const pre = c.icon && cols?.icon ? pad(c.pre, cols.icon) : c.pre;
+  return (pre ? pre + (c.post ? " " : "") : "") + c.post;
+};
+
+// A row laid out in `w` cells: its left side, the right-edge parts that fit, and the room between.
+function lay(c: Cut, w: number, cols?: Columns): { left: string; right: string[]; room: number } {
+  let left = leftOf(c, cols);
+  let right = c.right;
   const fits = () => width(left) + (right.length ? 1 + width(right.join(" ")) : 0) <= w;
   while (right.length && !fits()) right = right.slice(0, -1);
   const room = Math.max(1, w - (right.length ? width(right.join(" ")) + 1 : 0));
   if (width(left) > room) left = truncate(left, room);
-  const model = inline ? part("model", m, look, selected) : "";
-  if (model && width(left) + 2 + width(model) <= room) left += "  " + model;
+  return { left, right, room };
+}
+
+// The columns the rows share in a pane `w` cells wide, from fleet.align_agent_icons and
+// fleet.align_models. The model column is where the longest left side ends among the rows that
+// have room for a model; a row with no room for it there shows it right after its name, and one
+// with no room at all drops it, as without alignment.
+export function columns(owners: Owner[], w: number, selected?: Member): Columns {
+  const F = cfg().fleet;
+  const rows = owners.flatMap((o) => [
+    { m: o as Member, look: { owner: true, quiet: false } as Look },
+    ...o.workers.map((x, i) => ({ m: x as Member, look: { owner: false, last: i === o.workers.length - 1, quiet: F.dim_workers } as Look })),
+  ]);
+  const cuts = rows.map((r) => ({ c: cut(r.m, r.look, r.m === selected), r }));
+  const icon = F.align_agent_icons ? Math.max(0, ...cuts.filter((x) => x.c.icon).map((x) => width(x.c.pre))) : 0;
+  if (!F.align_models) return { icon, model: 0 };
+  // the rows that have a model and the room for it beside their name
+  const showing = cuts
+    .filter((x) => x.c.inline)
+    .map((x) => ({ model: part("model", x.r.m, x.r.look, x.r.m === selected), ...lay(x.c, w, { icon, model: 0 }) }))
+    .map((x) => ({ ...x, at: width(x.left) }))
+    .filter((x) => x.model && x.at + 2 + width(x.model) <= x.room);
+  return { icon, model: Math.max(0, ...showing.map((x) => x.at)) };
+}
+
+// One row (`w` cells): the tokens before the name on the left, the name and, right after it, the
+// model (dropped when there is no room), then the rest at the right edge (dropped from the end
+// when they do not fit). A name too long is cut with an ellipsis. `cols` pads the agent icon and
+// the model out to the columns the rows share.
+export function renderRow(m: Member, look: Look, w: number, selected: boolean, cols?: Columns): string {
+  const c = cut(m, look, selected);
+  let { left, right, room } = lay(c, w, cols);
+  const model = c.inline ? part("model", m, look, selected) : "";
+  if (model) {
+    const aligned = cols?.model && width(left) <= cols.model && cols.model + 2 + width(model) <= room;
+    const col = aligned ? cols.model : width(left);
+    if (col + 2 + width(model) <= room) left = pad(left, col) + "  " + model;
+  }
   const text = pad(left, room) + (right.length ? " " + right.join(" ") : "");
   return selected ? invert(text) : text;
 }
@@ -485,10 +548,11 @@ export function renderRow(m: Member, look: Look, w: number, selected: boolean): 
 export function treeLines(owners: Owner[], w: number, selected?: Member): string[] {
   const lines: string[] = [];
   const quiet = cfg().fleet.dim_workers;
+  const cols = columns(owners, w, selected);
   for (const o of owners) {
-    lines.push(renderRow(o, { owner: true, quiet: false }, w, selected === o));
+    lines.push(renderRow(o, { owner: true, quiet: false }, w, selected === o, cols));
     o.workers.forEach((x, i) => {
-      lines.push(renderRow(x, { owner: false, last: i === o.workers.length - 1, quiet }, w, selected === x));
+      lines.push(renderRow(x, { owner: false, last: i === o.workers.length - 1, quiet }, w, selected === x, cols));
     });
   }
   return lines;

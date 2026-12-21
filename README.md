@@ -84,6 +84,8 @@ The Firstmate home is the parent directory of the clone (or its grandparent when
 that parent is `projects/`); `COS_HOME` overrides it. When the clone is not inside
 a home, `FM_HOME`, else `~/firstmate`, is used.
 
+The agent icons line up in one column down the pane, across mates and workers (`fleet.align_agent_icons`), and so does the model text (`fleet.align_models`); either can be turned off.
+
 Each agent shows its program's icon (`✻` Claude, `◈` Codex), and its model and
 effort where Firstmate recorded them, else the model of its newest Claude Code
 session. `fleet.icon_mode = "kitty"` (or `auto`) draws the pictures in
@@ -93,7 +95,7 @@ Claude and Codex marks belong to Anthropic and OpenAI.
 
 ## Keys and mouse
 
-`j`/`k` (or hover) select; `enter` (or a click) goes to the selected agent's tab in
+`j`/`k` select, and so does a press or a drag; hovering selects only with `fleet.hover_select = true` (off by default); `enter` (or a click) goes to the selected agent's tab in
 Rex and, for an agent in another session, asks the app to show that session (needs
 **Remote Control** on in Rex Settings, General); `r` refreshes; `q` quits. Drag a
 row onto another to reorder it (an owner among the owners, a worker among its

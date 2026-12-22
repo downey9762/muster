@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { useConfigText } from "../src/lib/config";
-import { taskState, sendImages, toolColor, FIRST, applyModels, applyHolds, applyMeta, modelText, toolOf, dropLine, dropTarget, applyLedger, applyOrder, buildFleet, lastState, parseSaved, reorder, applyNames, rename, counts, detail, flatten, overlay, parseLabel, treeLines, type Seen } from "../src/lib/fleetpane";
+import { taskState, sendImages, toolColor, FIRST, applyModels, applyHolds, applyMeta, modelText, toolOf, dropLine, dropTarget, applyLedger, applyOrder, buildFleet, lastState, parseSaved, reorder, applyNames, rename, counts, detail, flatten, overlay, parseLabel, treeLines, treeRows, type Seen } from "../src/lib/fleetpane";
 import { stripAnsi, width } from "../src/lib/term";
 import { placeholder, transmit, loadPng } from "../src/lib/cellimage";
 import { modelFromName, Tokens } from "../src/lib/tokens";
@@ -564,4 +564,35 @@ test("the model text lines up in one column down the pane, and a row that cannot
   const narrow = treeLines(aligned(), 44).map((l) => stripAnsi(l));
   for (const l of narrow) expect(width(l)).toBe(44);
   expect(col(narrow, "sonnet").length + col(narrow, "opus").length).toBeGreaterThan(0);
+});
+
+// ---- the model above the name ----
+test("fleet.model_position = above writes each agent's icon and model on a line over its name", () => {
+  const inline = treeRows(aligned(), 70);
+  expect(inline.of).toEqual(flatten(aligned()).map((_, i) => i)); // the default: one line a member
+  useConfigText('[fleet]\nmodel_position = "above"\n');
+  const owners = aligned();
+  const { lines, of } = treeRows(owners, 70);
+  const plain = lines.map((l) => stripAnsi(l));
+  for (const l of lines) expect(width(l)).toBe(70);
+  flatten(owners).forEach((m, i) => {
+    const mine = plain.filter((_, l) => of[l] === i);
+    expect(mine.length).toBe(2);
+    const [over, row] = mine;
+    expect(row).toContain(m.name);
+    expect(row).not.toMatch(/[✻◈]|(sonnet|opus|gpt)-5/);
+    expect(over).not.toContain(m.name);
+    expect(over.search(/[✻◈]/)).toBe(row.indexOf(m.name)); // over the name
+  });
+  expect(plain[of.indexOf(1) + 1]).toMatch(/^ [├└] /);
+  expect(plain[of.indexOf(1)]).toMatch(/^ │ /); // the tree line runs past it
+  expect(plain.some((l) => l.includes("sonnet-5.5 · medium"))).toBe(true);
+});
+
+test("above: a member with neither icon nor model keeps one line, and fleet.branch_pipe is a setting", () => {
+  useConfigText('[fleet]\nmodel_position = "above"\nbranch_pipe = "!"\n');
+  const owners = buildFleet(REX.map((b) => ({ ...b, app: b.blockLabel.includes("d1-draft") ? "claude-code" : undefined })));
+  const { lines, of } = treeRows(owners, 60);
+  expect(lines.length).toBe(flatten(owners).length + 1);
+  expect(stripAnsi(lines[of.indexOf(flatten(owners).findIndex((m) => m.name === "rigging-d1-draft"))])).toMatch(/^ ! +✻\s*$/);
 });

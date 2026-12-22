@@ -12,7 +12,7 @@
 import { clickGate } from "./lib/click";
 import { cfg, every, keyIs } from "./lib/config";
 import { Ledger } from "./lib/firstmate";
-import { applyLedger, applyHolds, mateKey, taskState, applyMeta, applyModels, FIRST, applyNames, applyOrder, buildFleet, counts, detail, dropLine, dropTarget, flatten, parseSaved, rename, reorder, sendImages, shown, treeLines, wantImages, type Member, type Meta, type Owner, type Saved, type Seen } from "./lib/fleetpane";
+import { applyLedger, applyHolds, mateKey, taskState, applyMeta, applyModels, FIRST, applyNames, applyOrder, buildFleet, counts, detail, dropLine, dropTarget, flatten, parseSaved, rename, reorder, sendImages, shown, treeRows, wantImages, type Member, type Meta, type Owner, type Saved, type Seen } from "./lib/fleetpane";
 import { appendFileSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { updateText } from "./lib/lockedfile";
@@ -22,7 +22,7 @@ import { Tokens } from "./lib/tokens";
 import { holdsIn } from "./lib/waiting";
 import { RexEvents, Watches, debounced, isFile, isRecord } from "./lib/live";
 import { focusBlock, pool, probeBlock, rexTree } from "./lib/rex";
-import { reveal } from "./lib/sections";
+import { clampOffset, reveal } from "./lib/sections";
 import { typeKey } from "./lib/waitview";
 import { box, fg, paint, Screen, stripAnsi, truncate } from "./lib/term";
 import { PALETTE as palette } from "./lib/theme";
@@ -213,11 +213,11 @@ const FOOT = 2;
 
 const underline = (text: string, color: string) => `${fg(color)}\x1b[4m${text.replaceAll("\x1b[0m", "\x1b[0m" + fg(color) + "\x1b[4m")}\x1b[0m`;
 
-function frame(f: Fleet, w: number, h: number, sel: Member | undefined, offset: number, said?: { text: string; ok: boolean }, typing?: string, dropAt?: number): { lines: string[]; room: number } {
+function frame(f: Fleet, w: number, h: number, sel: Member | undefined, offset: number, said?: { text: string; ok: boolean }, typing?: string, dropAt?: number): { lines: string[]; room: number; of: number[] } {
   const inner = w - 3;
   const members = flatten(f.owners);
   const room = Math.max(1, h - 2 - HEAD - FOOT);
-  const tree = treeLines(f.owners, inner, sel);
+  const { lines: tree, of } = treeRows(f.owners, inner, sel);
   const body: string[] = [];
   const summary = counts(members);
   body.push(
@@ -236,7 +236,8 @@ function frame(f: Fleet, w: number, h: number, sel: Member | undefined, offset: 
   // Where a dragged row would land: a line above flat row dropAt, which is the
   // blank line under the count above the list, or the foot of the row before.
   if (dropAt !== undefined) {
-    const i = dropAt - 1 - offset;
+    const first = of.indexOf(dropAt); // the screen line that member starts on; none: under the last
+    const i = (first < 0 ? tree.length : first) - 1 - offset;
     if (i === -1) body[1] = paint(cfg().fleet.drop_color, "━".repeat(inner), true);
     else if (i >= 0 && i < shownRows.length) shownRows[i] = underline(shownRows[i], cfg().fleet.drop_color);
   }
@@ -245,7 +246,7 @@ function frame(f: Fleet, w: number, h: number, sel: Member | undefined, offset: 
   body.push("");
   body.push(typing !== undefined ? paint(palette.accent, truncate(`name: ${typing}▏`, inner)) : !cfg().fleet.show_detail && !said ? "" : said ? paint(said.ok ? palette.success : palette.error, truncate(said.text, inner)) : detail(sel, inner));
   const keys = cfg().fleet.show_hints ? paint(palette.muted, "[↵] go to  [n] name  [r] refresh  [q] quit") : "";
-  return { lines: box(cfg().fleet.title, w, h, body, palette.border, palette.accent, keys), room };
+  return { lines: box(cfg().fleet.title, w, h, body, palette.border, palette.accent, keys), room, of };
 }
 
 // The plain frame, for --once.
@@ -269,6 +270,7 @@ async function main() {
   let offset = 0;
   let revealed: string | undefined; // the selection the view was last scrolled to show
   let room = 1;
+  let of: number[] = []; // the member of each tree line as last drawn: offset and the pointer count lines
   const key = (m: Member) => m.where?.blockId ?? `\0${m.name}`;
   const members = () => flatten(fleet.owners);
   const current = () => members().find((m) => key(m) === selected) ?? members()[0];
@@ -280,10 +282,13 @@ async function main() {
     const idx = members().indexOf(sel as Member);
     const f = frame(fleet, screen.cols, screen.rows, sel, offset, said && Date.now() < said.until ? said : undefined, editing?.text, dropAtNow());
     room = f.room;
+    of = f.of;
     // Scroll to keep the selected row on screen only when the selection has moved;
     // otherwise the wheel's own scrolling would be undone by this very render.
     const mine = sel ? key(sel) : undefined;
-    const at = mine !== revealed ? reveal(members().length, room, offset, Math.max(0, idx)) : Math.max(0, Math.min(Math.max(0, members().length - room), offset));
+    let at = clampOffset(of.length, room, offset);
+    // the member's last line first, then its first, so both show where there is room for both
+    if (mine !== revealed) at = reveal(of.length, room, reveal(of.length, room, at, Math.max(0, of.lastIndexOf(idx))), Math.max(0, of.indexOf(idx)));
     revealed = mine;
     if (at !== offset) {
       offset = at;
@@ -408,7 +413,12 @@ async function main() {
   const clicks = clickGate();
   let hover = -2; // the flat row under the pointer while dragging (-1 above the list, the row count below it)
   let drag: string | undefined; // the dragged row's key: a refresh in mid-drag replaces the rows
-  const rowAt = (y: number) => y - 2 - HEAD + offset; // the screen row (1-based), less the border and the head, plus what is scrolled off
+  // The member under the screen row (1-based): -1 above the list, the member count below it.
+  const rowAt = (y: number) => {
+    const line = y - 2 - HEAD; // less the border and the head
+    if (line < 0) return -1;
+    return line < room ? (of[line + offset] ?? members().length) : members().length;
+  };
   const dragged = () => members().find((m) => key(m) === drag);
   dropAtNow = () => {
     const from = dragged();
@@ -449,15 +459,15 @@ async function main() {
       }
     }
     if (m.kind === "wheel") {
-      offset = Math.max(0, Math.min(Math.max(0, members().length - room), offset + m.button));
+      offset = clampOffset(of.length, room, offset + m.button);
       return render();
     }
     const idx = rowAt(m.y);
-    const inside = m.y - 2 - HEAD >= 0 && m.y - 2 - HEAD < room && idx < members().length;
-    if (m.kind === "release") return drag ? drop(m.y - 2 - HEAD < 0 ? -1 : inside ? idx : members().length) : undefined;
-    if (m.kind === "move" && m.button === 3 && drag) return drop(m.y - 2 - HEAD < 0 ? -1 : inside ? idx : members().length); // the release never came
+    const inside = idx >= 0 && idx < members().length;
+    if (m.kind === "release") return drag ? drop(idx) : undefined;
+    if (m.kind === "move" && m.button === 3 && drag) return drop(idx); // the release never came
     if (m.kind === "press" && inside && clicks(m.kind, m.button, Date.now())) drag = key(members()[idx]);
-    if (drag) hover = m.y - 2 - HEAD < 0 ? -1 : inside ? idx : members().length;
+    if (drag) hover = idx;
     // fleet.hover_select: a pointer that only moves selects too; else only a press or a drag does. While dragging, it is where the row would land.
     if (inside && (F().hover_select || m.kind !== "move" || drag)) selected = key(members()[idx]);
     render();

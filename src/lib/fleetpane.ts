@@ -466,19 +466,29 @@ interface Cut {
   right: string[];
 }
 
-function cut(m: Member, look: Look, selected: boolean): Cut {
+const rowTokens = (m: Member, look: Look): Token[] => {
   const F = cfg().fleet;
-  const tokens = (look.owner ? ((m as Owner).kind === "firstmate" ? F.first_mate_row : F.mate_row) : F.worker_row) as Token[];
+  return (look.owner ? ((m as Owner).kind === "firstmate" ? F.first_mate_row : F.mate_row) : F.worker_row) as Token[];
+};
+
+// fleet.model_position = "above" writes these on a line of their own, not on the agent's.
+const isAbove = (t: Token) => t === "agent_icon" || t === "model";
+const above = () => cfg().fleet.model_position === "above";
+
+function cut(m: Member, look: Look, selected: boolean): Cut {
+  const tokens = rowTokens(m, look);
   const at = tokens.indexOf("name");
   const before = at < 0 ? tokens : tokens.slice(0, at);
   let rest = at < 0 ? [] : tokens.slice(at + 1);
-  const inline = rest[0] === "model";
+  const inline = !above() && rest[0] === "model";
   if (inline) rest = rest.slice(1);
-  const make = (ts: Token[]) => ts.map((t) => part(t, m, look, selected)).filter(Boolean);
+  const make = (ts: Token[]) => ts.filter((t) => !(above() && isAbove(t))).map((t) => part(t, m, look, selected)).filter(Boolean);
   const icon = before.indexOf("agent_icon");
   const pre = icon < 0 ? "" : make(before.slice(0, icon)).join(" ");
   const post = [...make(icon < 0 ? before : before.slice(icon)), ...(at >= 0 ? make(["name"]) : [])].join(" ");
-  return { pre, icon: icon >= 0 && part("agent_icon", m, look, selected) !== "", post, inline, right: make(rest) };
+  // With the icon on the line above, every row that lists one is padded where it stood, so the
+  // names, and what is written over them, line up.
+  return { pre, icon: icon >= 0 && (above() || part("agent_icon", m, look, selected) !== ""), post, inline, right: make(rest) };
 }
 
 // The column the agent icons start in, and the one the models start in (cells from the row's
@@ -543,20 +553,52 @@ export function renderRow(m: Member, look: Look, w: number, selected: boolean, c
   return selected ? invert(text) : text;
 }
 
-// The tree, one line a member: each owner, then its workers hanging off it. What a
-// row shows, and its colours and glyphs, are fleet.* settings.
-export function treeLines(owners: Owner[], w: number, selected?: Member): string[] {
+// The line over a member's own when fleet.model_position = "above": its agent icon and model,
+// in the order its row lists them, starting where the name below starts (a worker's carries the
+// tree line down to its branch). Undefined when there is nothing to write, or the setting is inline.
+function modelLine(m: Member, look: Look, w: number, selected: boolean, cols?: Columns): string | undefined {
+  if (!above()) return undefined;
+  const F = cfg().fleet;
+  const tokens = rowTokens(m, look);
+  const text = tokens.filter(isAbove).map((t) => part(t, m, look, selected)).filter(Boolean).join(" ");
+  if (!text) return undefined;
+  const named = tokens.includes("name");
+  const at = named ? width(leftOf(cut(m, look, selected), cols)) - width(part("name", m, look, selected)) : 0;
+  // the tree line, in the column the branch below is drawn in
+  const branch = tokens.indexOf("branch");
+  let pipe = "";
+  if (!look.owner && branch >= 0) {
+    const lead = tokens.slice(0, branch).filter((t) => !isAbove(t)).map((t) => part(t, m, look, selected)).filter(Boolean).join(" ");
+    pipe = " ".repeat((lead ? width(lead) + 1 : 0) + width(F.worker_indent)) + paint(F.branch_color, F.branch_pipe);
+  }
+  const line = pad((width(pipe) < at ? pad(pipe, at) : pipe) + text, w);
+  return selected ? invert(line) : line;
+}
+
+// The tree as screen lines: each owner, then its workers hanging off it, a member taking one
+// line, or two with fleet.model_position = "above". `of` is the member (its place in
+// flatten(owners)) each line belongs to. What a row shows, and its colours and glyphs, are
+// fleet.* settings.
+export function treeRows(owners: Owner[], w: number, selected?: Member): { lines: string[]; of: number[] } {
   const lines: string[] = [];
+  const of: number[] = [];
   const quiet = cfg().fleet.dim_workers;
   const cols = columns(owners, w, selected);
+  let n = 0;
+  const add = (m: Member, look: Look) => {
+    const over = modelLine(m, look, w, selected === m, cols);
+    if (over !== undefined) lines.push(over), of.push(n);
+    lines.push(renderRow(m, look, w, selected === m, cols));
+    of.push(n++);
+  };
   for (const o of owners) {
-    lines.push(renderRow(o, { owner: true, quiet: false }, w, selected === o, cols));
-    o.workers.forEach((x, i) => {
-      lines.push(renderRow(x, { owner: false, last: i === o.workers.length - 1, quiet }, w, selected === x, cols));
-    });
+    add(o, { owner: true, quiet: false });
+    o.workers.forEach((x, i) => add(x, { owner: false, last: i === o.workers.length - 1, quiet }));
   }
-  return lines;
+  return { lines, of };
 }
+
+export const treeLines = (owners: Owner[], w: number, selected?: Member): string[] => treeRows(owners, w, selected).lines;
 
 // What the selected member last reported, for the line under the tree.
 export function detail(m: Member | undefined, w: number): string {

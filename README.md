@@ -86,6 +86,16 @@ a home, `FM_HOME`, else `~/firstmate`, is used.
 
 The agent icons line up in one column down the pane, across mates and workers (`fleet.align_agent_icons`), and so does the model text (`fleet.align_models`); either can be turned off.
 
+With `fleet.model_position = "below"` the model is written on a line of its own under each name, starting where the name starts, so an agent with a model takes two lines; the default, `inline`, keeps it on the agent's line.
+
+```
+◌ ★ ✻ first mate                idle ◌
+      opus-5.5
+ ├  ✻ fix-login-redirect             ⠿
+ │    sonnet-5.5 · medium
+ └  ✻ docs-draft                     ✓
+```
+
 Each agent shows its program's icon (`✻` Claude, `◈` Codex), and its model and
 effort where Firstmate recorded them, else the model of its newest Claude Code
 session. `fleet.icon_mode = "kitty"` (or `auto`) draws the pictures in

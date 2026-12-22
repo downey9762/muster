@@ -126,6 +126,8 @@ mate_color = "#82e2ff"
 branch_mid = "├"
 # The tree branch of an owner's last worker.
 branch_last = "└"
+# The tree line that runs past a worker's model line to the branch below (fleet.model_position = below).
+branch_pipe = "│"
 # What goes before a worker's tree branch (its nesting).
 worker_indent = " "
 # The tree branches.
@@ -140,6 +142,8 @@ dim_workers = false
 model_style = "short"
 # Write the effort after the model, where Firstmate recorded one.
 show_effort = true
+# Where a row's model (with the effort) is written: inline on the agent's line, after the name as the row lists it; or below, on a line of its own under the name, starting where the name starts (fleet.align_models then has nothing to line up). (one of inline, below)
+model_position = "inline"
 # Widest mate name before it is cut with an ellipsis (cells). (at least 6)
 mate_label_width = 24
 # Widest worker name before it is cut with an ellipsis (cells). (at least 6)
